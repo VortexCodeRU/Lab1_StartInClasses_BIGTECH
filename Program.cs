@@ -170,6 +170,126 @@ namespace lab1
                 Console.WriteLine($"В пуле свободно: {pool.FreeCount}");
                 Console.WriteLine("-------------------------------------------------------");
 
+                // Работа адаптера
+                ITrackSource source = new ExternalMusicApiAdapter(new ExternalMusicApi());
+
+                MediaItem imported = source.LoadById("song_01");
+                playList.Add(imported);
+
+                Console.WriteLine(imported.Title);
+                Console.WriteLine(imported.GetDuration()); // 210, не 210000
+                Console.WriteLine(imported); // твой ToString
+                Console.WriteLine("-------------------------------------------------------");
+
+                // Работа декоратора
+                ITrackRepository baseRepo = new InMemoryTrackRepository();
+
+                ITrackRepository repo =
+                    new LoggingTrackRepository(
+                    new CachingTrackRepository(
+                    new RetryTrackRepository(baseRepo)));
+
+                // не создавай второй time/service, если уже есть — используй новые имена:
+                ITimeSource decorTime = new FixedTimeSource(new DateTime(2026, 10, 24, 21, 30, 0));
+                var decorService = new PlaylistService(decorTime, repo);
+
+                decorService.Listen(demoPremium);          // log + save
+                Track again = repo.FindByKey(demoPremium.Key); // cache hit при втором вызове
+                Track[] found = repo.SearchByTitle("Premium");
+                Track[] all = repo.GetAll();
+
+                Console.WriteLine("-------------------------------------------------------");
+
+                // Работа компоновщика
+
+                // листья, ебашим создаём obj из factrory )))
+                ILibraryNode songA = new TrackLeaf(factory.Create("track", 1, "Song A", "Artist"));
+                ILibraryNode songB = new TrackLeaf(factory.Create("track", 2, "Song B", "Artist"));
+                ILibraryNode podcast = new TrackLeaf(factory.Create("podcast", 3, "Night Show от Собчак", "Host"));
+
+                // уровень 3 — вложенная подборка
+                var evening = new PlaylistNode("Вечер");
+                evening.Add(songA);
+                evening.Add(songB);
+
+                // уровень 2
+                var rock = new PlaylistNode("Rock");
+                rock.Add(evening); // связан с предыдущем
+                rock.Add(podcast);
+
+                // уровень 1 — корень
+                var library = new PlaylistNode("Моя библиотека");
+                library.Add(rock);
+
+                Console.WriteLine($"Библиотека: {library.Name}");
+                Console.WriteLine($"Длительность всего дерева: {library.TotalDurationSeconds()} сек");
+                Console.WriteLine($"Длительность Rock: {rock.TotalDurationSeconds()} сек");
+                Console.WriteLine($"Длительность «Вечер»: {evening.TotalDurationSeconds()} сек");
+
+                Console.WriteLine("-------------------------------------------------------");
+
+                // Работа фасада
+                // Выше создана подсистема (baseRepo). Также существует settings и byPopular
+                PlayList playListForFacade = new PlayList(byPopular);
+                Track tA = new Track(1, "Трек А", "Певец 67", 180, 10, new[] { "Rock" }, new FreeAccess(), new NiceRating());
+                Track tB = new Track(2, "Трек В", "Певец Газан", 200, 60, new[] { "Нефоры" }, new FreeAccess(), new NiceRating());
+                Track tC = new Track(3, "Трек С", "Певец Камаз", 150, 509, new[] { "Rock" }, new PremiumAccess(), new NiceRating());
+
+                repo.Save(tA);
+                repo.Save(tB);
+                repo.Save(tC);
+                // Точка входа для фасада
+                var facade = new PlaybackFacade(repo, playListForFacade, settings);
+                try
+                {
+                    MediaItem started = facade.StartPlaylist(new[] { 1, 2, 3 }, byPopular);
+
+                    Console.WriteLine($"Фасад вернул первый трек: {started.Title}");
+                    Console.WriteLine($"В плейлисте после фасада: {playListForFacade.len()}");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Ошибка фасада: {ex.Message}");
+                }
+
+                // или можно просто добавить трек вне фасада
+                // Console.WriteLine("Прямой доступ к подсистеме:");
+                // playListForFacade.Add(new Track(99, "Manual", "User", 100, 0, new[] { "Other" }, new FreeAccess(), new NiceRating()));
+                // Console.WriteLine($"Добавили напрямую, всего: {playListForFacade.len()}");
+
+                Console.WriteLine("-------------------------------------------------------");
+
+                // Работа заместителя
+                Console.WriteLine("Ленивое аудио");
+
+                IAudioTrack audio = new LazyAudioProxy("music/song.mp3");
+                Console.WriteLine($"Загружен до Play? {audio.IsLoaded}"); // False
+
+                audio.Play(); // первое — создание Real + Load
+                audio.Play(); // второе — без повторной загрузки файла
+                Console.WriteLine($"Загружен после Play? {audio.IsLoaded}"); // True
+
+                Console.WriteLine("-------------------------------------------------------");
+                Console.WriteLine("Кеш обложек с TTL *");
+
+                var remote = new RemoteCoverService();
+                ICoverService covers = new CachingCoverProxy(remote, TimeSpan.FromSeconds(2));
+
+                // до кеша / с кешем
+                covers.GetCover("album-1"); // remote: 1
+                covers.GetCover("album-1"); // cache hit, remote всё ещё 1
+                covers.GetCover("album-2"); // remote: 2
+
+                Console.WriteLine($"Обращений к источнику: {remote.RequestCount}"); // 2, не 3
+
+                // имитация истечения TTL
+                Console.WriteLine("(ждём истечения TTL 2 сек...)");
+                System.Threading.Thread.Sleep(2100);
+                covers.GetCover("album-1"); // снова remote
+                Console.WriteLine($"После TTL обращений к источнику: {remote.RequestCount}"); // 3
+
+                Console.WriteLine("-------------------------------------------------------");
+
             }
             catch (Exception e)
             {

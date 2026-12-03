@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace lab1
 {
@@ -43,7 +44,7 @@ namespace lab1
 
 
     // Хранилище треков в памяти проги
-    public class InMemoryTrackRepository
+    public class InMemoryTrackRepository : ITrackRepository
     {
         private readonly List<Track> tracks = new List<Track>();
 
@@ -51,14 +52,22 @@ namespace lab1
         {
             if (track == null)
                 throw new ArgumentNullException(nameof(track));
-
             tracks.RemoveAll(t => t.Key == track.Key);
             tracks.Add(track);
         }
 
-        public Track[] GetAll()
+        public Track[] GetAll() => tracks.ToArray();
+
+        public Track FindByKey(int key) => tracks.Find(t => t.Key == key);
+
+        public Track[] SearchByTitle(string query)
         {
-            return tracks.ToArray();
+            if (string.IsNullOrEmpty(query))
+                return new Track[0];
+            return tracks
+                .Where(t => t.Title != null &&
+                            t.Title.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                .ToArray();
         }
     }
 
@@ -66,9 +75,9 @@ namespace lab1
     public class PlaylistService
     {
         private readonly ITimeSource timeSource;
-        private readonly InMemoryTrackRepository repository;
+        private readonly ITrackRepository repository;
 
-        public PlaylistService(ITimeSource timeSource, InMemoryTrackRepository repository)
+        public PlaylistService(ITimeSource timeSource, ITrackRepository repository)
         {
             if (timeSource == null)
                 throw new ArgumentNullException(nameof(timeSource));

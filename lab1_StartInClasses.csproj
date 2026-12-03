@@ -46,19 +46,24 @@
     <Compile Include="Audiobook.cs" />
     <Compile Include="Builder_obj.cs" />
     <Compile Include="Duration.cs" />
+    <Compile Include="ExternalMusicAPI.cs" />
     <Compile Include="Level_Age.cs" />
+    <Compile Include="LibraryComposite.cs.cs" />
     <Compile Include="MediaFactory.cs" />
     <Compile Include="MediaItem.cs" />
+    <Compile Include="PlaybackFacade.cs" />
     <Compile Include="PlayerSettings.cs" />
     <Compile Include="PlayList.cs" />
     <Compile Include="Podcast.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Prototype.cs" />
+    <Compile Include="ProxyAudioAndCovers.cs" />
     <Compile Include="Pul.cs" />
     <Compile Include="SelectionRule.cs" />
     <Compile Include="ShipmentService.cs" />
     <Compile Include="Track.cs" />
+    <Compile Include="TrackRepository_Decorators.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
